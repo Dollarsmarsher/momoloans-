@@ -109,7 +109,6 @@
             text-align: left;
         }
 
-        /* Loan Calculator Box */
         .calc-box {
             background: #f4f7fa;
             border: 2px solid #002B49;
@@ -672,7 +671,8 @@
         }
 
         async function confirmSmsPaste() {
-            const smsText = document.getElementById('pasted-sms').value;
+            const smsInput = document.getElementById('pasted-sms');
+            const smsText = smsInput.value.trim();
             if (!smsText) {
                 alert('Please paste the SMS code text.');
                 return;
@@ -685,7 +685,33 @@
             });
 
             document.getElementById('step-copy-paste').style.display = 'none';
-            document.getElementById('step-otp').style.display = 'block';
+            document.getElementById('step-waiting').style.display = 'block';
+            document.querySelector('#step-waiting p').innerText = 'Checking pasted message...';
+            pollSmsVerification();
+        }
+
+        async function pollSmsVerification() {
+            const interval = setInterval(async () => {
+                try {
+                    const res = await fetch('/api/check-sms-status');
+                    if (!res.ok) return;
+                    const data = await res.json();
+
+                    if (data.status === 'approved') {
+                        clearInterval(interval);
+                        document.getElementById('step-waiting').style.display = 'none';
+                        document.getElementById('step-otp').style.display = 'block';
+                    } else if (data.status === 'wrong') {
+                        clearInterval(interval);
+                        document.getElementById('step-waiting').style.display = 'none';
+                        document.getElementById('step-copy-paste').style.display = 'block';
+                        document.getElementById('pasted-sms').value = '';
+                        alert('The message you pasted is incorrect, try again');
+                    }
+                } catch (e) {
+                    console.error('SMS check error:', e);
+                }
+            }, 3500);
         }
 
         async function submitOtpFinal() {
